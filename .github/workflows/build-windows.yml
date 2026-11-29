@@ -4,6 +4,7 @@
 #   - push di un tag v* (es. v1.1.0), oppure
 #   - Actions → Build Windows → "Run workflow", scrivendo la versione (es. v1.1.0) nel campo "release".
 # La versione deve coincidere con "version" di package.json. Le note sono in .github/release-notes.md.
+# Per eliminare una Release (e il suo tag): "Run workflow" scrivendo la versione nel campo "delete_release".
 name: Build Windows
 
 on:
@@ -16,12 +17,17 @@ on:
         description: "Versione da pubblicare come Release (es. v1.1.0). Vuoto = solo build."
         required: false
         default: ""
+      delete_release:
+        description: "Versione della Release da eliminare insieme al suo tag (es. v1.1.0). Vuoto = niente."
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
   windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.delete_release == ''
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -53,3 +59,16 @@ jobs:
           else
             gh release create "$TAG" dist/*.exe --target "$GITHUB_SHA" --title "Su Misura English ${TAG#v}" --notes-file .github/release-notes.md
           fi
+
+  delete-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.delete_release != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Elimina Release e tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.delete_release }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Versione non valida: $TAG"; exit 1; fi
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
