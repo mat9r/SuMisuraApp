@@ -80,6 +80,20 @@ async function launch(userData, port) {
   await page.click("#weekForm button[type=submit]");
   await page.waitForFunction(() => /SAFETY FIRST/.test(document.querySelector(".md")?.textContent || ""), null, { timeout: 30000 });
 
+  // 5b. Varietà: la ricetta della settimana è visibile; «Rigenera da capo» passa a Claude la versione scartata.
+  assert.match(await page.textContent("#main"), /Varietà della settimana: angolazione/);
+  await page.click('[data-act="week-redo"]');
+  await page.waitForSelector("#weekForm");
+  await page.click("#weekForm button[type=submit]");
+  await page.waitForFunction(() => /SAFETY FIRST/.test(document.querySelector(".md")?.textContent || ""), null, { timeout: 30000 });
+  await page.click('[data-tab="script"]');
+  assert.match(await page.textContent("#main"), /Ricetta estratta: .* · lessico: .* · chiusura: /);
+  const recipeBefore = await page.textContent("#main .hint");
+  await page.click('[data-act="script-redo"]');
+  await page.waitForSelector(".md h3", { timeout: 30000 });
+  const recipeAfter = await page.textContent("#main .hint");
+  console.log("ricetta prima:", recipeBefore.trim()); console.log("ricetta dopo: ", recipeAfter.trim());
+
   // 6. Copia per Notion: negli appunti finiscono sia l'HTML sia il Markdown.
   await page.click('[data-tab="share"]');
   await page.click('[data-act="copy-all"]');
@@ -133,6 +147,10 @@ async function launch(userData, port) {
   assert(gen.every(r => r.fallbacks === "default" && /server-side-fallback-2026-07-01/.test(r.beta || "")), "fallback attivo");
   assert(gen.some(r => r.effort === "high") && gen.some(r => r.effort === "medium"), "effort");
   assert(m2.log.some(r => r.tools.includes("web_search_20260209")), "ricerca web");
+  const weeks = m2.log.filter(r => r.weekRecipe);
+  assert.equal(weeks.length, 2, "due piani settimanali con ricetta");
+  assert(!weeks[0].earlierWeeks && weeks[1].earlierWeeks, "la versione rigenerata conosce quella scartata");
+  assert(m2.log.filter(r => /ready-to-use scripts/.test(r.head) || r.variety && !r.weekRecipe).length >= 2, "script con ricetta");
   console.log("Richieste all'API:", m2.log.length);
   console.log("OK — screenshot in", SHOTS);
 })().catch(e => { console.error("FALLITO:", e); process.exit(1); });

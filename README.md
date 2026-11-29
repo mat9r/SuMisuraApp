@@ -2,7 +2,7 @@
 
 L'artefatto **Su Misura English** (script delle lezioni di speaking ed esercizi della settimana, pronti da copiare in Notion) trasformato in un programma per Windows.
 
-L'interfaccia è la stessa dell'artefatto: la pagina `app/su-misura-english.html` è la copia esatta della versione pubblicata su claude.ai e l'app la carica senza modificarla. Cambia solo ciò che su claude.ai fornisce Claude stesso:
+L'interfaccia è la stessa dell'artefatto: la pagina `app/su-misura-english.html` viene dalla versione pubblicata su claude.ai e l'app la carica così com'è. Rispetto all'artefatto ha un motore di varietà più ricco (vedi sotto). Cambia poi ciò che su claude.ai fornisce Claude stesso:
 
 | Su claude.ai | Nell'app desktop |
 |---|---|
@@ -10,6 +10,16 @@ L'interfaccia è la stessa dell'artefatto: la pagina `app/su-misura-english.html
 | Archivio degli studenti sul cloud dell'artefatto | File JSON su questo PC, con copia di sicurezza giornaliera |
 | Ricerca web con il connettore Parallel Search | Ricerca web di Claude (stessa chiave API); i link scelti si leggono direttamente dal PC |
 | Download dal browser | Finestra «Salva con nome» di Windows |
+
+## Varietà di lezioni ed esercizi
+
+Ogni volta che si crea uno script o il piano della settimana, l'app estrae a caso una «ricetta» ed evita ciò che lo stesso studente ha fatto di recente:
+
+- **Script della lezione**: 25 formati di attività (role play, information gap, «due verità e una bugia», sportello consigli, «in onda», lezione al contrario, storia a catena, «trova i punti deboli»…), senza più role play e problem solving fissi in ogni lezione; idea del warm-up, due esercizi sul lessico su 12, una sfida diversa per ogni parte, chiusura su 9, canale, personaggio, colpo di scena e angolazione. A Claude arrivano anche le domande già fatte nelle ultime 4 lezioni, per non ripeterle.
+- **Esercizi della settimana**: lo schema dell'insegnante resta identico; cambiano angolazione, stile delle domande di ogni giorno, tipi di categorie per il vocabolario, sfida di ogni giorno e forma dell'autovalutazione. A Claude arrivano categorie, domande, confronti e sfide delle settimane precedenti.
+- **Rigenera da capo** tratta la versione scartata come lezione precedente, quindi la nuova cambia attività.
+
+La ricetta estratta è scritta sotto il titolo della lezione.
 
 ## Installazione
 
@@ -41,7 +51,7 @@ Se Claude declina una richiesta per le sue regole di sicurezza, l'API la riprova
 
 ## Aggiornare l'app quando cambia l'artefatto
 
-Sostituisci `app/su-misura-english.html` con il nuovo HTML dell'artefatto, alza `version` in `package.json` e fai push: GitHub costruisce i nuovi `.exe`. Il ponte (`src/bridge.js`) fornisce alla pagina le stesse funzioni di claude.ai (`sample`, `db`, `downloads`, `user`, `mcp`), quindi di norma non serve toccare altro.
+Sostituisci `app/su-misura-english.html` con il nuovo HTML dell'artefatto, alza `version` in `package.json` e fai push: GitHub costruisce i nuovi `.exe`. Il ponte (`src/bridge.js`) fornisce alla pagina le stesse funzioni di claude.ai (`sample`, `db`, `downloads`, `user`, `mcp`), quindi di norma non serve toccare altro. Attenzione: se il nuovo HTML non contiene il motore di varietà di questa versione (le funzioni `pickRecipe`, `pickWeekRecipe`, `weekDigest` e le istruzioni che le usano), va riportato.
 
 ## Per sviluppare
 

@@ -359,11 +359,14 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const fmtT = s => { s=Math.max(0,Math.round(s)); const m=Math.floor(s/60), r=s%60; return `${m}:${String(r).padStart(2,"0")}`; };
 const uidGen = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const STAGE_LABEL = {warmup:"Warm-up",chunks:"Chunks",roleplay:"Role play",problem:"Problem solving",personal:"Domande personali",recycle:"Ripresa errori",feedback:"Correzione differita",
-  story:"Storytelling",infogap:"Information gap",ranking:"Classifica e scelta",guess:"Descrivi e indovina",speed:"Botta e risposta",dilemma:"Dilemmi",interview:"Intervista a ruoli invertiti",explain:"Spiega a un non esperto",debate:"Dibattito",pitch:"Pitch",negotiation:"Trattativa",mediation:"Mediazione"};
+  story:"Storytelling",infogap:"Information gap",ranking:"Classifica e scelta",guess:"Descrivi e indovina",speed:"Botta e risposta",dilemma:"Dilemmi",interview:"Intervista a ruoli invertiti",explain:"Spiega a un non esperto",debate:"Dibattito",pitch:"Pitch",negotiation:"Trattativa",mediation:"Mediazione",
+  bluff:"Due verità e una bugia",advice:"Sportello consigli",prediction:"Cosa succede dopo",fixit:"Trova i punti deboli",news:"In onda",chain:"Storia a catena",teachback:"Lezione al contrario",plan:"Organizziamo",scale:"Quanto sei d'accordo?",review:"Recensione a voce"};
 
 /* ================= motore di varietà =================
-   Ogni lezione estrae una "ricetta": formati delle fasi centrali, canale, personaggio, stile di warm-up, variante, compito.
-   L'estrazione evita ciò che è stato usato nelle ultime lezioni dello stesso studente e pesa carattere e preferenze. */
+   Ogni lezione estrae una "ricetta": formati delle parti centrali, stile del warm-up, esercizi sul lessico,
+   sfide di ogni parte, chiusura, canale, personaggio, colpo di scena e angolazione.
+   L'estrazione evita ciò che è stato usato nelle ultime lezioni dello stesso studente e pesa carattere e preferenze.
+   Anche gli esercizi della settimana hanno la loro ricetta (stili di domanda, sfide, categorie, autovalutazione). */
 const LV = ["A1","A2","B1","B2","C1","C2"];
 const FIXED = ["warmup","chunks","recycle","feedback"];
 const FORMATS = [
@@ -371,42 +374,79 @@ const FORMATS = [
   {id:"problem", min:0, tags:["casi"], d:"scenario problematico da risolvere ad alta voce: decidere, giustificare, reagire a nuovi vincoli"},
   {id:"personal", min:0, tags:["storie"], d:"domande personali profonde legate al tema, con esperienze, opinioni e ipotesi"},
   {id:"story", min:1, tags:["storie"], d:"lo studente racconta o inventa una storia partendo da 4-5 spunti dati (parole, eventi, un inizio); l'insegnante chiede solo dettagli"},
-  {id:"infogap", min:0, tags:["giochi","sim"], d:"studente e insegnante hanno informazioni diverse e incomplete (orari, prezzi, dati, disponibilità) e devono scambiarsele a voce per completare un compito; le informazioni dello studente vanno in student_card.situation, quelle che ha solo l'insegnante in teacher_card.prompts"},
-  {id:"ranking", min:1, tags:["giochi","casi"], d:"5-6 opzioni concrete (elencate in student_card.situation) da mettere in ordine o tra cui sceglierne 2, giustificando ogni scelta; l'insegnante contesta la classifica"},
-  {id:"guess", min:0, tags:["giochi"], d:"descrivi e indovina: lo studente descrive oggetti, persone o concetti del tema senza nominarli (elencali in student_card.situation) e l'insegnante indovina; allena la parafrasi"},
+  {id:"infogap", min:0, tags:["giochi","sim"], d:"studente e insegnante hanno informazioni diverse e incomplete (orari, prezzi, dati, disponibilità) e devono scambiarsele a voce per completare un compito; nello script metti solo le informazioni dello studente e ciò che deve scoprire, quelle dell'insegnante le improvvisa l'insegnante"},
+  {id:"ranking", min:1, tags:["giochi","casi"], d:"5-6 opzioni concrete (elencate nello script) da mettere in ordine o tra cui sceglierne 2, giustificando ogni scelta; l'insegnante contesta la classifica"},
+  {id:"guess", min:0, tags:["giochi"], d:"descrivi e indovina: lo studente descrive oggetti, persone o concetti del tema senza nominarli (elencati nello script) e l'insegnante indovina; allena la parafrasi"},
   {id:"speed", min:0, tags:["giochi"], d:"botta e risposta a tempo: 8 domande brevi e rapide, lo studente risponde subito con una frase completa e un motivo"},
   {id:"dilemma", min:1, tags:["dibattiti","giochi"], d:"3-4 dilemmi concreti del tema (would you rather…? / what would you do if…?); lo studente sceglie e difende la scelta"},
-  {id:"interview", min:1, tags:["sim"], d:"ruoli invertiti: è lo STUDENTE a intervistare l'insegnante, che interpreta un personaggio del tema, e deve ottenere informazioni precise (elencate in student_card.task); allena le domande. In teacher_card.prompts metti le risposte del personaggio"},
+  {id:"interview", min:1, tags:["sim"], d:"ruoli invertiti: è lo STUDENTE a intervistare l'insegnante, che interpreta un personaggio del tema, e deve ottenere informazioni precise (elencate nello script); allena le domande"},
   {id:"explain", min:2, tags:["casi"], d:"lo studente spiega un processo, uno strumento o un concetto del suo lavoro o hobby a un non esperto (l'insegnante), che fa domande ingenue e chiede esempi"},
   {id:"debate", min:2, tags:["dibattiti"], d:"mini-dibattito su un'affermazione provocatoria legata al tema: lo studente difende una posizione, l'insegnante fa l'avvocato del diavolo; a metà ci si scambia le parti"},
   {id:"pitch", min:2, tags:["casi","dibattiti"], d:"lo studente ha 1 minuto per prepararsi e poi presenta un'idea, una proposta o un progetto per 2 minuti; l'insegnante fa domande scomode da cliente, capo o investitore"},
-  {id:"negotiation", min:2, tags:["sim","casi"], d:"trattativa con obiettivi in conflitto: ciascuno ha 2-3 punti irrinunciabili (quelli dell'insegnante in teacher_card.prompts) e bisogna arrivare a un accordo"},
-  {id:"mediation", min:3, tags:["casi","sim"], d:"lo studente media tra due posizioni opposte (l'insegnante interpreta a turno le due parti), riassume le ragioni di entrambi e propone un compromesso"}
+  {id:"negotiation", min:2, tags:["sim","casi"], d:"trattativa con obiettivi in conflitto: lo studente ha 2-3 punti irrinunciabili scritti nello script, quelli dell'insegnante restano segreti; bisogna arrivare a un accordo"},
+  {id:"mediation", min:3, tags:["casi","sim"], d:"lo studente media tra due posizioni opposte (l'insegnante interpreta a turno le due parti), riassume le ragioni di entrambi e propone un compromesso"},
+  {id:"bluff", min:0, tags:["giochi","storie"], d:"due verità e una bugia in grande: lo studente racconta tre brevi episodi legati al tema, uno inventato; l'insegnante fa domande per smascherarlo, poi si invertono i ruoli"},
+  {id:"advice", min:1, tags:["casi","storie"], d:"sportello consigli: 3-4 brevi messaggi di persone con un problema legato al tema (scritti nello script); lo studente risponde a voce con consigli motivati e un piano"},
+  {id:"prediction", min:1, tags:["storie","giochi"], d:"cosa succede dopo: l'inizio di una situazione del tema in 3-4 righe; lo studente prevede come va a finire e perché, poi l'insegnante racconta un seguito diverso e lo studente reagisce"},
+  {id:"fixit", min:2, tags:["casi"], d:"trova i punti deboli: un piano, una procedura o un programma del tema (scritto nello script) con 4-5 problemi nascosti; lo studente li individua a voce e propone come correggerli"},
+  {id:"news", min:2, tags:["sim"], d:"in onda: lo studente è l'ospite esperto di un programma radio o di un podcast sul tema; l'insegnante conduce con domande da giornalista, anche scomode"},
+  {id:"chain", min:0, tags:["giochi","storie"], d:"storia a catena: insegnante e studente costruiscono una storia a turni di 2-3 frasi, inserendo a ogni turno una parola-vincolo presa da una lista nello script"},
+  {id:"teachback", min:1, tags:["casi","sim"], d:"lezione al contrario: lo studente insegna all'insegnante a fare una cosa pratica del suo mondo, passo per passo; l'insegnante esegue alla lettera e sbaglia apposta, così lo studente deve correggere e riformulare"},
+  {id:"plan", min:1, tags:["sim","casi"], d:"organizziamo: studente e insegnante pianificano insieme qualcosa di concreto del tema (evento, viaggio, progetto) con vincoli di budget e di tempo; a metà arriva un imprevisto"},
+  {id:"scale", min:1, tags:["dibattiti"], d:"quanto sei d'accordo?: 5-6 affermazioni sul tema; per ognuna lo studente si posiziona da 1 a 5 e lo giustifica con un esempio, l'insegnante prova a fargli cambiare idea"},
+  {id:"review", min:1, tags:["casi","storie"], d:"recensione a voce: lo studente recensisce un prodotto, un servizio, un luogo o un'esperienza del tema (pro, contro, voto, a chi lo consiglia); l'insegnante è un cliente indeciso che fa domande"}
 ];
-const CHANNELS = ["di persona","al telefono, con la linea disturbata","in videochiamata","con messaggi vocali che si alternano","durante una riunione con altre persone","in piedi a un evento, con pochissimo tempo","via citofono o allo sportello, con la fila dietro"];
-const PERSONAS = ["pignolo, attento a ogni dettaglio","di fretta, taglia corto","entusiasta ma confusionario","scettico, vuole prove","gentile ma irremovibile","distratto: capisce male e va corretto","diretto e un po' brusco","indeciso, cambia idea a metà","molto formale e burocratico","amichevole ma tende a divagare"];
-const WARMUPS = ["un aneddoto vero dell'ultima settimana","'two truths and a lie' legato al tema","una scena immaginaria del tema da descrivere: cosa si vede e cosa è appena successo","'the best and the worst' di un'esperienza legata al tema","una previsione: come sarà questo tema tra dieci anni","una top 3 personale con motivi","una domanda insolita e leggera che sorprende","'if you could change one thing about…' legato al tema"];
+/* formati "di interazione": almeno uno (due nelle lezioni lunghe) in ogni lezione, ma a rotazione */
+const ANCHORS = ["roleplay","problem","infogap","interview","negotiation","plan","teachback","news","mediation"];
+const CHANNELS = ["di persona","al telefono, con la linea disturbata","in videochiamata","con messaggi vocali che si alternano","durante una riunione con altre persone","in piedi a un evento, con pochissimo tempo","via citofono o allo sportello, con la fila dietro","in macchina o in viaggio, tra mille distrazioni","in un posto rumoroso (fiera, cantiere, ristorante)","durante una pausa caffè informale"];
+const PERSONAS = ["pignolo, attento a ogni dettaglio","di fretta, taglia corto","entusiasta ma confusionario","scettico, vuole prove","gentile ma irremovibile","distratto: capisce male e va corretto","diretto e un po' brusco","indeciso, cambia idea a metà","molto formale e burocratico","amichevole ma tende a divagare","nuovo nel ruolo, insicuro, fa tantissime domande","ironico e scherzoso","arrabbiato ma ragionevole","esperto che mette alla prova","parla velocemente e usa molto slang"];
+const WARMUPS = ["un aneddoto vero dell'ultima settimana","'two truths and a lie' legato al tema","una scena immaginaria del tema da descrivere: cosa si vede e cosa è appena successo","'the best and the worst' di un'esperienza legata al tema","una previsione: come sarà questo tema tra dieci anni","una top 3 personale con motivi","una domanda insolita e leggera che sorprende","'if you could change one thing about…' legato al tema",
+  "una foto che lo studente ha sul telefono legata al tema: la descrive e racconta cosa è successo prima e dopo","tre parole che riassumono la sua settimana, ognuna con una breve storia","'this or that' rapido: 6 scelte veloci legate al tema, ognuna con un motivo","una 'prima volta' legata al tema","un oggetto che ha vicino in questo momento, da collegare al tema","una notizia o una cosa vista di recente legata al tema","il miglior consiglio (o il peggiore) ricevuto su questo tema","una piccola vittoria e una piccola frustrazione della settimana"];
 const HOMEWORKS = ["un messaggio vocale di 2-3 minuti","una recensione parlata, registrata","un mini-podcast di 2 minuti","la stessa storia raccontata a voce due volte, la seconda in metà tempo","risposte a voce a tre domande lasciate dall'insegnante","una telefonata simulata registrata, in cui lo studente fa entrambe le voci","la descrizione a voce di tre foto proprie legate al tema"];
-const WILDS = ["in una fase lo studente ha un limite di tempo dichiarato (es. 60 secondi per convincere)","in una fase è lo studente a fare le domande","in una fase un colpo di scena a metà ribalta la situazione","una fase riprende un personaggio o un fatto di una fase precedente della stessa lezione","una fase ha un tono leggero e ironico","alla fine di una fase lo studente riassume a voce ciò che è stato deciso","in una fase lo studente deve dare una cattiva notizia con tatto"];
-const ANGLES = ["un imprevisto","una decisione difficile","un conflitto tra due persone","consigli a un principiante","com'era, com'è, come sarà","un mito da sfatare","soldi e budget","un errore da cui imparare","due modi opposti di fare la stessa cosa","organizzare qualcosa per altri","una regola discutibile","novità e tecnologia del settore","un incontro con uno straniero","una scadenza troppo vicina","qualcosa che è andato meglio del previsto"];
+const WILDS = ["in una parte lo studente ha un limite di tempo dichiarato (es. 60 secondi per convincere)","in una parte è lo studente a fare le domande","in una parte un colpo di scena a metà ribalta la situazione","una parte riprende un personaggio o un fatto di una parte precedente della stessa lezione","una parte ha un tono leggero e ironico","alla fine di una parte lo studente riassume a voce ciò che è stato deciso","in una parte lo studente deve dare una cattiva notizia con tatto","in una parte lo studente deve convincere qualcuno che all'inizio dice di no","in una parte i ruoli si scambiano a metà","in una parte lo studente deve chiedere un favore difficile"];
+const ANGLES = ["un imprevisto","una decisione difficile","un conflitto tra due persone","consigli a un principiante","com'era, com'è, come sarà","un mito da sfatare","soldi e budget","un errore da cui imparare","due modi opposti di fare la stessa cosa","organizzare qualcosa per altri","una regola discutibile","novità e tecnologia del settore","un incontro con uno straniero","una scadenza troppo vicina","qualcosa che è andato meglio del previsto",
+  "il punto di vista del cliente o dell'utente","sicurezza e rischi","lavorare con persone di culture diverse","il primo giorno di qualcuno","sprechi e sostenibilità","istruzioni poco chiare","un'abitudine da cambiare","reputazione e recensioni"];
+const VOCAB_ACTS = ["finish the sentence: inizi di frase da completare con un'esperienza vera","make it real: ogni frase resa più specifica per un ascoltatore preciso (cliente, collega, amico)","botta e risposta: l'insegnante fa una domanda per ogni espressione e lo studente risponde usandola","racconto lampo: una mini-storia di 60 secondi che contenga almeno 4 espressioni","spiega senza dirla: lo studente spiega un'espressione senza nominarla e l'insegnante indovina, poi al contrario","situazioni: 4-5 situazioni brevi, per ognuna lo studente sceglie l'espressione giusta e reagisce a voce","io e un'altra persona: per ogni espressione una frase vera su di sé e una su una persona che conosce","classifica: ordinare le espressioni dalla più alla meno utile per sé, con un esempio ciascuna","coppie: unire due espressioni in una sola frase sensata del proprio mondo","domande tue: lo studente fa all'insegnante una domanda con ciascuna espressione","formale e informale: la stessa idea detta a un amico e poi a un cliente o a un superiore","vero o falso: lo studente dice frasi vere o false su di sé con le espressioni e l'insegnante indovina"];
+const FINALS = ["un discorso di 2-3 minuti senza leggere","un messaggio vocale di 2 minuti a una persona precisa del suo mondo, che riassume ciò che ha deciso o imparato","una mini-presentazione di 2 minuti seguita da 3 domande difficili dell'insegnante","la stessa storia raccontata due volte: prima in 2 minuti, poi in 1 minuto, senza perdere le informazioni importanti","spiegare le 3 cose più utili di oggi all'insegnante, come a un collega che non c'era","una scena finale che ricombina personaggi e situazioni delle parti precedenti, senza appunti","un'intervista finale rapida: 6-8 domande che mescolano tutta la lezione, risposte di almeno 3 frasi","un discorso di 2 minuti con almeno 5 delle espressioni nuove, che l'insegnante conta","un'opinione da difendere per 2 minuti, poi l'insegnante obietta e lo studente risponde"];
+const CHALLENGES = ["un limite di tempo dichiarato (es. 60 secondi per convincere)","niente pause lunghe: se manca una parola, la si descrive con altre parole","usare almeno 3 espressioni della Parte 2","fare almeno 2 domande all'insegnante durante l'attività","ripetere la risposta migliore in metà tempo","aggiungere a ogni risposta un dettaglio concreto: un numero, un nome, un luogo","spiegare come a un bambino di 10 anni","riassumere prima il punto di vista dell'altro, poi dare il proprio","chiudere con una proposta concreta","interrompere educatamente almeno una volta, con un'espressione adatta","parlare un minuto intero senza ripetere la stessa parola chiave","cambiare registro: prima informale, poi formale","raccontare in ordine inverso, dalla fine all'inizio","difendere la posizione opposta alla propria","usare almeno un'ipotesi (if…) e un confronto","rispondere a ogni domanda con un esempio vero della propria vita"];
 const rnd = a => a[Math.floor(Math.random()*a.length)];
 function shuf(a){ a=[...a]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 const fresh = (pool, used) => { const f=pool.filter(x=>!used.includes(x)); return rnd(f.length?f:pool); };
+/* k elementi diversi tra loro, prima quelli non usati di recente */
+const freshN = (pool, used, k) => { const f=shuf(pool.filter(x=>!used.includes(x))), r=shuf(pool.filter(x=>used.includes(x))); return [...f, ...r].slice(0, k); };
 const formatsOf = l => l?.recipe?.formats || (l?.stages||[]).map(s=>s.type).filter(t=>!FIXED.includes(t));
 function pickRecipe(p, prev, lvl, dur, angle){
   prev = (prev||[]).filter(l=>l && l.mode!=="written");
-  const liv = Math.max(0, LV.indexOf(lvl)), last = formatsOf(prev[prev.length-1]), recent = prev.slice(-3).flatMap(formatsOf);
+  const liv = Math.max(0, LV.indexOf(lvl)), last = formatsOf(prev[prev.length-1]), recent = prev.slice(-3).flatMap(formatsOf), older = prev.slice(-8).flatMap(formatsOf);
   const likes = p?.stili||[], shy = p?.carattere==="riservato", out = p?.carattere==="estroverso", first = !prev.length;
   const n = dur<=30 ? 2 : dur<=45 ? 3 : dur<=60 ? 4 : 5;
-  const anchors = shuf(["roleplay","problem"]).sort((a,b)=>last.includes(a)-last.includes(b));
-  const core = n>=4 ? anchors : [anchors[0]];
-  const pool = FORMATS.filter(f=>f.min<=liv && !["roleplay","problem"].includes(f.id) && !(shy && first && ["debate","pitch"].includes(f.id)));
-  const score = f => Math.random() + (likes.some(t=>f.tags.includes(t))?.6:0) - (recent.includes(f.id)?.7:0) - (last.includes(f.id)?.8:0) + (out&&f.tags.includes("dibattiti")?.3:0) + (shy&&f.tags.includes("giochi")?.25:0);
-  const extra = pool.map(f=>[score(f),f.id]).sort((a,b)=>b[0]-a[0]).slice(0, n-core.length).map(x=>x[1]);
+  const ok = f => f.min<=liv && !(shy && first && ["debate","pitch","news"].includes(f.id));
+  const base = f => Math.random() + (likes.some(t=>f.tags.includes(t))?.6:0) - (last.includes(f.id)?1.5:0) - (recent.includes(f.id)?.9:0)
+    - .12*older.filter(x=>x===f.id).length + (out&&f.tags.includes("dibattiti")?.3:0) + (shy&&f.tags.includes("giochi")?.25:0);
+  const picked = [];
+  /* scelta uno alla volta: penalizza i formati che somigliano (stessi tag) a quelli già scelti */
+  const take = (cands, k) => { for(let i=0;i<k;i++){ const best = cands.filter(f=>!picked.includes(f.id))
+      .map(f=>[base(f) - .35*picked.reduce((s,id)=>s+FORMATS.find(x=>x.id===id).tags.filter(t=>f.tags.includes(t)).length,0), f.id]).sort((a,b)=>b[0]-a[0])[0];
+    if(best) picked.push(best[1]); } };
+  take(FORMATS.filter(f=>ok(f) && ANCHORS.includes(f.id)), n>=4 ? 2 : 1);
+  take(FORMATS.filter(ok), n-picked.length);
   const used = k => prev.slice(-3).map(l=>l.recipe?.[k]).filter(Boolean);
-  return { formats: shuf([...core, ...extra]), channel: fresh(CHANNELS, used("channel")), persona: fresh(PERSONAS, used("persona")),
+  const usedAll = k => prev.slice(-2).flatMap(l=>l.recipe?.[k]||[]);
+  return { formats: shuf(picked), channel: fresh(CHANNELS, used("channel")), persona: fresh(PERSONAS, used("persona")),
     warmup: fresh(WARMUPS, used("warmup")), homework: fresh(HOMEWORKS, used("homework")), wild: fresh(WILDS, used("wild")),
+    vocab: freshN(VOCAB_ACTS, usedAll("vocab"), 2), challenges: freshN(CHALLENGES, usedAll("challenges"), n+1), final: fresh(FINALS, used("final")),
     angle: angle || fresh(ANGLES, prev.map(l=>l.recipe?.angle).filter(Boolean)) };
+}
+
+/* ricetta degli esercizi della settimana: varia come sono costruite domande e sfide, mai lo schema dell'insegnante */
+const WEEK_QSTYLES = ["esperienze passate concrete (When was the last time…? Tell me about a time…)","ipotesi (What would you do if…?)","consigli a una persona precisa","confronto tra prima e adesso","opinioni con una posizione netta da difendere","processi spiegati passo per passo","previsioni sul futuro","errori, imprevisti e cosa si è imparato","spiegare a un interlocutore preciso (cliente, bambino, collega straniero)","scelte e priorità, con una classifica motivata","descrizioni ricche di dettagli (cosa si vede, si sente, si prova)","regole e abitudini: cosa cambieresti e perché"];
+const WEEK_CHALLENGES = ["registrarsi due volte: la seconda in metà tempo","90 secondi senza fermarsi; se manca una parola, descriverla","un messaggio vocale a una persona reale del suo mondo (anche se non lo invia)","riascoltarsi e correggere a voce 2 errori trovati","rifare la risposta più debole sostituendo almeno 3 parole con espressioni nuove","dire la stessa cosa in modo informale e poi formale","aggiungere a ogni risposta un esempio con un numero o un nome","chiudere ogni risposta con una domanda all'ascoltatore","un mini-podcast di 2 minuti","una recensione parlata, registrata","una telefonata simulata in cui fa entrambe le voci","spiegarlo come a un bambino di 10 anni","usare tutte le parole del giorno in un unico racconto di un minuto","rispondere senza appunti, camminando o mentre fa altro"];
+const RETRIEVAL_KINDS = ["oggetti e strumenti","azioni (verbi)","aggettivi per descrivere persone o cose","problemi e imprevisti","persone e ruoli","luoghi e ambienti","emozioni e reazioni","phrasal verbs","collocazioni con make / take / get / do","parole per tempi, sequenze e scadenze","numeri, misure e quantità","sensi e sensazioni","documenti e comunicazioni","soldi e costi","qualità di un lavoro fatto bene o male"];
+const SELF_STYLES = ["frasi «I can…» a cui rispondere sì / non ancora","una scala da 1 a 5 con un motivo per ogni voto","prima e dopo: com'era a inizio settimana e com'è adesso","domande aperte di riflessione","un consiglio a se stessi per la settimana prossima, partendo da ciò che è stato difficile"];
+function pickWeekRecipe(l, prevRecipes){
+  const used = k => prevRecipes.flatMap(r=>[].concat(r?.[k]||[]));
+  return { angle: fresh(ANGLES.filter(a=>a!==l?.recipe?.angle), used("angle")), qstyles: freshN(WEEK_QSTYLES, used("qstyles"), 3),
+    challenges: freshN(WEEK_CHALLENGES, used("challenges"), 5), kinds: freshN(RETRIEVAL_KINDS, used("kinds"), 5), self: fresh(SELF_STYLES, used("self")) };
 }
 let sample=null, downloads=null, db=null, uid=null, storeKind="none", mcp=null;
 const WEB = "Parallel Search";
@@ -804,10 +844,24 @@ async function askText(input, label){
   if(text.length<200) throw {code:"empty_completion"};
   return text;
 }
-function digest(l){
+const clip = (x, n=100) => { x=str(x).replace(/\*\*/g,"").replace(/\s+/g," ").trim(); return x.length>n ? x.slice(0,n-1)+"…" : x; };
+/* domande numerate di un testo (non le righe delle tabelle) */
+const questionsOf = (md, k) => (str(md).match(/^\s*\d+[.)]\s+.+$/gm)||[]).map(x=>clip(x.replace(/^\s*\d+[.)]\s+/,""))).filter(x=>x.length>12).slice(0,k);
+function digest(l, withQuestions){
   const md = str(l.script_md);
-  return { title:l.title, focus:l.brief?.focus||"", parts:(md.match(/^##\s+.*$/gm)||[]).map(x=>x.replace(/^##\s+/,"")),
+  const d = { title:l.title, focus:l.brief?.focus||"", parts:(md.match(/^##\s+.*$/gm)||[]).map(x=>x.replace(/^##\s+/,"")),
     expressions:(md.match(/^\|\s*\d+\.\s*[^|]+\|/gm)||[]).map(x=>x.replace(/^\|\s*\d+\.\s*/,"").replace(/\|$/,"").trim()) };
+  if(withQuestions) d.questions = questionsOf(md, 16);
+  return d;
+}
+/* contenuto reale di un piano settimanale: categorie, domande, confronti, sfide */
+function weekDigest(md){
+  md = str(md);
+  const firstCells = (md.match(/^\|[^|\n]+\|/gm)||[]).map(x=>x.replace(/^\|\s*(\d+\.\s*)?/,"").replace(/\|$/,"").trim())
+    .filter(x=>x && !/^[-:\s]+$/.test(x) && !/^(category|italian word|expression)/i.test(x));
+  return { categories: firstCells.slice(0,16).map(x=>clip(x,50)), questions: questionsOf(md, 14),
+    comparisons: (md.match(/\*\*[^*\n]+\*\*\s*(?:vs\.?|VS|versus|or)\s*\*\*[^*\n]+\*\*/g)||[]).slice(0,6).map(x=>clip(x,80)),
+    challenges: (md.match(/\*\*Challenge:\*\*.*$/gm)||[]).slice(0,6).map(x=>clip(x.replace(/\*\*Challenge:\*\*/,""),90)) };
 }
 function studentBlock(st){
   const p = st.profile||{}, c = CALIB[+(p.calib ?? 1)] || CALIB[1];
@@ -827,26 +881,27 @@ ${studentBlock(st)}
 THIS LESSON
 - Length: ${b.dur} minutes, speaking only: the student speaking alone and interacting with the teacher.
 - Focus requested by the teacher: ${b.focus||"choose the most useful focus for this student's goals"}
-- Warm-up requested: ${b.warm||"a personal warm-up connected to the focus, about something that really happened recently"}
+- Warm-up requested: ${b.warm||`none, so build it on this warm-up idea, connected to the focus: ${rec.warmup||"un aneddoto vero dell'ultima settimana"}`}
 - Vocabulary: exactly ${b.nexp} useful expressions to use immediately while speaking.
-${b.done?`- Already covered, so look for OTHER angles: ${b.done}\n`:""}${prev.length?`- Previous lessons with this student (do not repeat their situations, questions or expressions; find new angles): ${JSON.stringify(prev.slice(-8).map(digest))}\n`:""}${last?.notes?`- Teacher's notes from the last lesson (errors and difficulties to work on again, inside new situations): ${last.notes}\n`:""}${b.extra?`- Other requests from the teacher (they have priority): ${b.extra}\n`:""}
+${b.done?`- Already covered, so look for OTHER angles: ${b.done}\n`:""}${prev.length?`- Previous lessons with this student (do not repeat their situations, characters, questions or expressions; find new angles): ${JSON.stringify(prev.slice(-8).map((x,i,a)=>digest(x, i>=a.length-4)))}\n`:""}${last?.notes?`- Teacher's notes from the last lesson (errors and difficulties to work on again, inside new situations): ${last.notes}\n`:""}${b.extra?`- Other requests from the teacher (they have priority): ${b.extra}\n`:""}
 LEVEL CALIBRATION (in Italian, binding)
 ${levelBlock(lvl, st.profile.calib ?? 1)}
 
-VARIETY (this recipe is drawn at random so that every lesson is different)
-- Build the speaking parts after the vocabulary from these activity formats, adapted to a script the student reads; use at least three, each as its own part with a natural English heading (never show the format id):
+VARIETY (this recipe is drawn at random for this lesson so that no two lessons feel the same: follow all of it)
+- Speaking parts after the vocabulary: use exactly these activity formats, each once, as its own part, in this order, adapted to a script the student reads, with a fresh, natural English heading (never show the format id or its Italian description):
 ${rec.formats.map(id=>`  · ${id}: ${FORMATS.find(f=>f.id===id)?.d||""}`).join("\n")}
 - Angle to explore inside the focus: ${rec.angle}.
 - In one part the conversation takes place: ${rec.channel}. In one part the teacher plays a character who is: ${rec.persona}.
-- Every situation is concrete and belongs to this student's real world (their tools, procedures, people, places, numbers). Nothing textbook-generic. Never touch topics the profile says to avoid.
+${rec.wild?`- Twist: ${rec.wild}.\n`:""}${rec.vocab?.length?`- Vocabulary activation, after the table, exactly these two oral exercises: 1) ${rec.vocab[0]}; 2) ${rec.vocab[1]||rec.vocab[0]}.\n`:""}${rec.challenges?.length?`- Speaking challenges: the warm-up and every speaking part end with a "**Speaking challenge:**" line; give each one a different challenge, built on these ideas (one each, in any order): ${rec.challenges.join(" | ")}.\n`:""}- Questions: mix their shapes (tell me about a time…, what would you do if…, which would you choose and why…, how would you explain…, convince me that…, what went wrong…); never start two questions of the same part with the same two words; avoid stock questions such as "What is your favourite…?", "Do you like…?", "How do you feel about…?".
+- Every situation is concrete and belongs to this student's real world (their tools, procedures, people, places, numbers). Nothing textbook-generic. Never touch topics the profile says to avoid. Invent new people, places and numbers each lesson.
 
 STRUCTURE (Markdown)
 # TITLE (at most 10 words)
 **Today's objective** followed by 4-5 "you should be able to" bullets.
-## PART 1 – WARM-UP: … with a "**Time: X minutes**" line: the requested warm-up, with a first round of questions about facts, a second round that goes deeper, and a short speaking challenge.
-## PART 2 – VOCABULARY ACTIVATION: a table "Expression | Meaning in context" with exactly ${b.nexp} numbered expressions that fit the level and the focus, then two oral exercises that force the student to use them at once (for example: finish each sentence from your own experience; then make it more specific for a real audience).
-## PART 3 onwards – the speaking parts: each with its time, a clear situation, numbered questions or steps, and a timed "Speaking challenge".
-## Last part – a final speaking challenge (a 2-3 minute talk without reading), a "Final reflection" with 3 questions, and a one-line "**Remember:**" that speaks to this student's goal and fear.
+## PART 1 – WARM-UP: … with a "**Time: X minutes**" line: the warm-up above, organised in the way that suits its idea (not always facts first and then deeper questions), and its speaking challenge.
+## PART 2 – VOCABULARY ACTIVATION: a table "Expression | Meaning in context" with exactly ${b.nexp} numbered expressions that fit the level and the focus, then ${rec.vocab?.length?"the two oral exercises above, each as its own sub-section":"two oral exercises that force the student to use them at once"}.
+## PART 3 onwards – the speaking parts, in the order above: each with its time, a clear situation, numbered questions or steps, and its "**Speaking challenge:**".
+## Last part – FINAL SPEAKING CHALLENGE: ${rec.final||"a 2-3 minute talk without reading"}; then a "Final reflection" with 3 questions that are specific to today's lesson (not the generic easiest / hardest / most useful), and a one-line "**Remember:**" that speaks to this student's goal and fear.
 Separate the parts with "---".
 
 RULES
@@ -856,8 +911,9 @@ RULES
 - Length: about ${Math.round(b.dur*18)} words.
 Output only the Markdown script.`;
 }
-function weekPrompt(st, l, o){
+function weekPrompt(st, l, o, rec){
   const others = (st.lessons||[]).filter(x=>x!==l && x.week_md).slice(-4);
+  const earlier = [...others.map(x=>weekDigest(x.week_md)), ...(l.week_md_prev?[weekDigest(l.week_md_prev)]:[])];
   const usedExpr = [...digest(l).expressions, ...others.flatMap(x=>(x.week_md.match(/^\|\s*\d+\.\s*[^|]+\|/gm)||[]).map(e=>e.replace(/^\|\s*\d+\.\s*/,"").replace(/\|$/,"").trim()))];
   return `You are an expert EFL teacher. On the basis of the lesson below, its level and its topic, write this student's plan of autonomous activities for the week, following the progression in progress. The teacher will paste it into Notion for the student exactly as it is. So: write EVERYTHING in English, address the student directly ("you"), no notes for the teacher, no Italian, nothing before or after the plan.
 
@@ -878,7 +934,14 @@ MATERIALS CHOSEN BY THE TEACHER
 - Video for the listening day: ${o.vLink||"no link given"}${o.vText?`\n  What the video says (teacher's description or pasted transcript):\n  """${o.vText.slice(0,8000)}"""`:""}
 - Article for the reading day: ${o.aLink||"no link given"}${o.aText?`\n  What the article says (teacher's description or pasted text):\n  """${o.aText.slice(0,8000)}"""`:""}
 Where the content is given, base the summary points, the comment questions and the students' questions on what it really says, and connect them to the student's work. Never copy long passages from it.
-${o.extra?`Other requests from the teacher (they have priority): ${o.extra}\n`:""}
+${o.extra?`Other requests from the teacher (they have priority): ${o.extra}\n`:""}${rec?`
+VARIETY FOR THIS WEEK (drawn at random so that no two weeks feel the same). It changes how questions and tasks are built, never the scheme: same days, activities, order and quantities.
+- Angle of the week, to explore inside the lesson's topic: ${rec.angle}.
+- Open speaking questions: build them in these styles, one style per day that has speaking questions, in turn: ${rec.qstyles.join(" | ")}. Within a day, never start two questions with the same two words; avoid stock questions such as "What is your favourite…?" or "Do you like…?".
+- Retrieval categories: one category of each of these kinds, from the student's field: ${rec.kinds.join(" | ")}.
+- Daily challenges: a different one each day, in this order: ${rec.challenges.map((c,i)=>`day ${i+1}: ${c}`).join(" | ")} (if the scheme has more days, invent new ones in the same spirit).
+- End-of-week self-assessment in this style: ${rec.self}.
+`:""}
 FORMAT (Markdown)
 # TOPIC IN CAPITALS – SPEAKING & VOCABULARY PRACTICE
 **Weekly objective**: one short paragraph on what the student will work on this week, one on the main goal (more fluent and spontaneous; do not translate every sentence from Italian; if a word is missing, explain the idea with other words).
@@ -887,17 +950,17 @@ Then one section per day, separated by "---":
 ## DAY N – NAME OF THE ACTIVITY IN CAPITALS
 **Time: ${o.min} minutes**
 ### 1. … ### 2. … ### 3. … one numbered sub-section per activity of that day in the scheme, with clear instructions.
-- Where the student has to write, give a table to fill in with empty cells: for the retrieval, "Category | Words you can use to get started" with 5 categories from the student's field and 3 starter words each; for the Italian word, "Italian word | English equivalent | Definition in English | Example sentence"; for new expressions, "Expression | Definition in English | Your example sentence" with the expressions numbered; for a reading, "Expression / technical term | Definition in English | How could you use it?".
+- Where the student has to write, give a table to fill in with empty cells: for the retrieval, "Category | Words you can use to get started" with 5 categories from the student's field${rec?" (of the kinds above)":""} and 3 starter words each; for the Italian word, "Italian word | English equivalent | Definition in English | Example sentence"; for new expressions, "Expression | Definition in English | Your example sentence" with the expressions numbered; for a reading, "Expression / technical term | Definition in English | How could you use it?".
 - Speaking questions are numbered and open. When the scheme asks to imagine students asking questions, write them as "**Student 1:**" and so on. For "this VS that" tasks give for each task the two options in bold, a short "Consider:" list and, at the end, a short list of useful comparative language.
-- Every day ends with a "**Challenge:**" line (timed, and asking to reuse the words or expressions of the day).
-Close with "## END-OF-WEEK SELF-ASSESSMENT" (5 questions) and a final "**Your goal for this week:**" line.
+- Every day ends with a "**Challenge:**" line (${rec?"the challenge of that day above, ":""}timed, and asking to reuse the words or expressions of the day).
+Close with "## END-OF-WEEK SELF-ASSESSMENT" (5 questions${rec?", in the style above":""}) and a final "**Your goal for this week:**" line.
 
 RULES
 - Everything belongs to this student's real field and to this lesson's focus: categories, expressions, questions and tasks come from the work, tools and situations in the profile and in the lesson. Build on the lesson without repeating its questions.
 - New expressions: suited to the level, useful for speaking about the lesson's topic, and different from these already used: ${JSON.stringify(usedExpr)}
 - Links: use only the links given under MATERIALS or written in the scheme, exactly as written, as Markdown links. Never invent or change a link. You cannot open links: rely on the content given by the teacher; where there is none, keep the tasks about that content general (summarise, main ideas, your opinion). If a video or an article is needed but no link was given, write "[ADD LINK HERE]" in its place.
 - If the teacher's notes mention errors, work on them inside the speaking questions and challenges.
-${others.length?`- Earlier weeks, to vary categories, questions and tasks from: ${JSON.stringify(others.map(x=>(x.week_md.match(/^##\s+.*$/gm)||[]).map(h=>h.replace(/^##\s+/,""))))}\n`:""}Output only the Markdown plan.`;
+${earlier.length?`- Earlier weeks of this student: do not reuse their categories, questions, comparisons or challenges, and do not just rephrase them: ${JSON.stringify(earlier)}\n`:""}Output only the Markdown plan.`;
 }
 function revisePrompt(st, l, key, ask){
   return `You are an expert EFL teacher. Below is ${key==="week_md"?"a weekly self-study plan":"a speaking lesson script"} written in English for a student. The teacher (who writes in Italian) asks for this change:
@@ -921,7 +984,8 @@ async function genScript(replaceIdx){
   if(!redo && !b.focus){ flash("Scrivi su cosa si concentra questa lezione.", true); renderMain("sFocus"); return; }
   const n = redo ? old.number : st.lessons.length+1;
   const others = redo ? st.lessons.filter(x=>x!==old) : st.lessons;
-  const rec = pickRecipe(st.profile, others, st.course.level, b.dur);
+  /* rigenerando, la versione scartata conta come ultima lezione: la nuova cambia formati, esercizi e chiusura */
+  const rec = pickRecipe(st.profile, redo ? [...others, old] : others, st.course.level, b.dur);
   busy={msg:`Scrivo lo script della lezione ${n}…`}; renderMain();
   try{
     const view = redo ? {...st, lessons:others} : st;
@@ -938,8 +1002,10 @@ async function genWeek(){
   const o = {schema:(wOpts.schema||st.week_schema||savedSchema()).trim(), min:str(wOpts.min).trim()||"15–20", extra:wOpts.extra.trim(),
     vLink:wOpts.vLink.trim(), vText:wOpts.vText.trim().slice(0,8000), aLink:wOpts.aLink.trim(), aText:wOpts.aText.trim().slice(0,8000)};
   st.week_schema = o.schema; try{ localStorage.setItem("sm-week-schema", o.schema); }catch{}
+  const prevRecipes = [...(st.lessons||[]).filter(x=>x!==l && x.week_recipe).slice(-2).map(x=>x.week_recipe), ...(l.week_recipe?[l.week_recipe]:[])];
+  const rec = pickWeekRecipe(l, prevRecipes);
   busy={msg:"Scrivo il piano di esercizi della settimana…"}; renderMain();
-  try{ const md = await askText(weekPrompt(st,l,o), "Esercizi settimanali"); if(l.week_md) l.week_md_prev=l.week_md; l.week_md=md; l.week_opts=o; wOpts={...newWOpts(), min:o.min}; persist(st); }
+  try{ const md = await askText(weekPrompt(st,l,o,rec), "Esercizi settimanali"); if(l.week_md) l.week_md_prev=l.week_md; l.week_md=md; l.week_opts=o; l.week_recipe=rec; wOpts={...newWOpts(), min:o.min}; persist(st); }
   catch(err){ flash(errMsg(err), true); }
   busy=null; renderAll();
 }
@@ -1159,7 +1225,8 @@ function renderScriptMain(st, ls, l){
     <div class="tabs" role="tablist" aria-label="Lezioni">${tabs}</div>
     ${composing ? "" : `<div class="lesson-head"><div><span class="tag">Lezione ${esc(l.number)} · ${esc(l.duration_min)} min${l.date?` · ${esc(l.date)}`:""}</span><h4>${esc(l.title)}</h4></div></div>
       <div class="steps" role="group" aria-label="Passi">${step("script",1,"Script della lezione",!!l.script_md)}${step("week",2,"Esercizi della settimana",!!l.week_md)}${step("share",3,"Copia in Notion",false)}</div>
-      ${tab==="script" && r?.formats ? `<p class="hint" style="margin:8px 0 0;font-size:13px">Ricetta estratta: ${r.formats.map(f=>esc(STAGE_LABEL[f]||f)).join(" · ")} · angolazione: ${esc(r.angle)}</p>`:""}`}
+      ${tab==="script" && r?.formats ? `<p class="hint" style="margin:8px 0 0;font-size:13px">Ricetta estratta: ${r.formats.map(f=>esc(STAGE_LABEL[f]||f)).join(" · ")} · angolazione: ${esc(r.angle)}${r.vocab?` · lessico: ${r.vocab.map(v=>esc(v.split(":")[0])).join(" + ")}`:""}${r.final?` · chiusura: ${esc(r.final)}`:""}</p>`:""}
+      ${tab==="week" && l.week_md && l.week_recipe ? `<p class="hint" style="margin:8px 0 0;font-size:13px">Varietà della settimana: angolazione ${esc(l.week_recipe.angle)} · domande: ${l.week_recipe.qstyles.map(q=>esc(q.split(" (")[0])).join(" / ")} · autovalutazione: ${esc(l.week_recipe.self.split(":")[0])}</p>`:""}`}
     ${flashMsg?`<p class="status ${flashMsg.err?"err":""}" role="status" style="margin-top:10px">${esc(flashMsg.t)}</p>`:""}
     <div class="body">${body}</div>`;
 }

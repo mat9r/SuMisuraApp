@@ -116,7 +116,9 @@ function start(port = 0) {
       if (req.method === "POST" && req.url.startsWith("/v1/messages")) {
         const j = JSON.parse(body || "{}");
         const content = j.messages.map(m => typeof m.content === "string" ? m.content : JSON.stringify(m.content)).join("\n");
-        log.push({ url: req.url, model: j.model, effort: j.output_config?.effort, fallbacks: j.fallbacks, beta: req.headers["anthropic-beta"], tools: (j.tools || []).map(t => t.type), head: content.slice(0, 80) });
+        if (process.env.SUMISURA_MOCK_DUMP) require("fs").writeFileSync(require("path").join(process.env.SUMISURA_MOCK_DUMP, `req-${log.length + 1}.txt`), content);
+        log.push({ url: req.url, model: j.model, effort: j.output_config?.effort, fallbacks: j.fallbacks, beta: req.headers["anthropic-beta"], tools: (j.tools || []).map(t => t.type), head: content.slice(0, 80),
+          variety: /VARIETY/.test(content), earlierWeeks: /Earlier weeks of this student/.test(content), weekRecipe: /VARIETY FOR THIS WEEK/.test(content) });
         if (j.tools?.some(t => t.type.startsWith("web_search"))) {
           const isVideo = /youtube/i.test(content);
           const results = isVideo

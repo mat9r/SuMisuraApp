@@ -1,7 +1,7 @@
 {
   "name": "su-misura-english",
   "productName": "Su Misura English",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Su Misura English come app desktop: script delle lezioni ed esercizi settimanali su misura, con Claude.",
   "main": "src/main.js",
   "private": true,
