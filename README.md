@@ -23,7 +23,7 @@ La ricetta estratta è scritta sotto il titolo della lezione.
 
 ## Installazione
 
-1. Scarica l'ultima versione dalla pagina **Actions → Build Windows** del repository (sezione *Artifacts*, file `SuMisuraEnglish-windows.zip`) oppure dalla pagina **Releases** se è stata pubblicata una versione.
+1. Scarica l'ultima versione dalla pagina **Releases** del repository (oppure da **Actions → Build Windows**, sezione *Artifacts*, file `SuMisuraEnglish-windows.zip`, che resta disponibile 90 giorni).
 2. Dentro ci sono due file:
    - `SuMisuraEnglish-1.0.0-x64-setup.exe` — **installer**: crea l'icona sul desktop e nel menu Start (consigliato).
    - `SuMisuraEnglish-1.0.0-portable.exe` — **portable**: si avvia con un doppio clic, senza installare nulla (si apre un po' più lentamente).
@@ -51,7 +51,7 @@ Se Claude declina una richiesta per le sue regole di sicurezza, l'API la riprova
 
 ## Aggiornare l'app quando cambia l'artefatto
 
-Sostituisci `app/su-misura-english.html` con il nuovo HTML dell'artefatto, alza `version` in `package.json` e fai push: GitHub costruisce i nuovi `.exe`. Il ponte (`src/bridge.js`) fornisce alla pagina le stesse funzioni di claude.ai (`sample`, `db`, `downloads`, `user`, `mcp`), quindi di norma non serve toccare altro. Attenzione: se il nuovo HTML non contiene il motore di varietà di questa versione (le funzioni `pickRecipe`, `pickWeekRecipe`, `weekDigest` e le istruzioni che le usano), va riportato.
+Sostituisci `app/su-misura-english.html` con il nuovo HTML dell'artefatto, alza `version` in `package.json`, aggiorna `.github/release-notes.md` e fai push: GitHub costruisce i nuovi `.exe`. Per pubblicarli come Release: **Actions → Build Windows → Run workflow**, scrivendo la versione (es. `v1.2.0`) nel campo *release*. Il ponte (`src/bridge.js`) fornisce alla pagina le stesse funzioni di claude.ai (`sample`, `db`, `downloads`, `user`, `mcp`), quindi di norma non serve toccare altro. Attenzione: se il nuovo HTML non contiene il motore di varietà di questa versione (le funzioni `pickRecipe`, `pickWeekRecipe`, `weekDigest` e le istruzioni che le usano), va riportato.
 
 ## Per sviluppare
 

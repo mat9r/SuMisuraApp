@@ -1,6 +1,9 @@
 # Costruisce l'installer e la versione portable per Windows a ogni push.
 # I file si scaricano dalla pagina della run (sezione "Artifacts").
-# Con un tag v* (es. v1.0.0) li pubblica anche come Release.
+# Per pubblicarli come Release:
+#   - push di un tag v* (es. v1.1.0), oppure
+#   - Actions → Build Windows → "Run workflow", scrivendo la versione (es. v1.1.0) nel campo "release".
+# La versione deve coincidere con "version" di package.json. Le note sono in .github/release-notes.md.
 name: Build Windows
 
 on:
@@ -8,6 +11,11 @@ on:
     branches: ["**"]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Versione da pubblicare come Release (es. v1.1.0). Vuoto = solo build."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -30,8 +38,18 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release != '')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${{ github.ref_name }}" dist/*.exe --title "Su Misura English ${{ github.ref_name }}" --notes "Installer per Windows (x64) e versione portable."
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="v$(node -p "require('./package.json').version")"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Versione non valida: $TAG"; exit 1; fi
+          if [[ "$TAG" != "$VERSION" ]]; then echo "La versione $TAG non coincide con package.json ($VERSION)"; exit 1; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.exe --clobber
+          else
+            gh release create "$TAG" dist/*.exe --target "$GITHUB_SHA" --title "Su Misura English ${TAG#v}" --notes-file .github/release-notes.md
+          fi
