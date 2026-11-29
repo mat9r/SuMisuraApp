@@ -1,0 +1,21 @@
+/* Aggiunte della versione desktop: pulsante e finestra delle impostazioni.
+   Usano i colori della pagina, quindi seguono anche il tema scuro. */
+header.smd-head{position:relative;padding-right:190px}
+.smd-gear{position:absolute;top:0;right:0;display:flex;flex-direction:column;align-items:flex-end;gap:1px;padding:8px 14px;line-height:1.2}
+.smd-gear .smd-sub{font:500 12px var(--body);color:var(--muted)}
+.smd-gear.smd-warn{border-color:var(--err)}
+.smd-gear.smd-warn .smd-sub{color:var(--err)}
+@media (max-width:640px){header.smd-head{padding-right:0;padding-top:56px}}
+.smd-dlg{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);border:1px solid var(--line);border-radius:14px;padding:0;background:var(--sheet);color:var(--ink);box-shadow:0 20px 60px rgba(10,15,40,.35)}
+.smd-dlg::backdrop{background:rgba(10,15,40,.45)}
+.smd-form{display:flex;flex-direction:column;gap:16px;padding:20px 22px 22px}
+.smd-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.smd-top h2{font:400 24px/1.2 var(--display);margin:0}
+.smd-intro{margin:0;background:var(--soft);border-radius:10px;padding:12px 14px;font-size:15px}
+.smd-keystate{margin:0 0 6px;font-size:14px;color:var(--muted)}
+.smd-keystate.smd-ok{color:var(--ok);font-weight:600}
+.smd-hint{font-size:13px;margin:6px 0 0}
+.smd-hint a{color:var(--cobalt)}
+.smd-dlg hr{border:0;border-top:1px dashed var(--line);margin:0}
+.smd-dlg input[type=password],.smd-dlg input[type=text]{font-family:var(--mono);font-size:14px}
+.smd-status{margin:0}

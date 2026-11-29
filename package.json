@@ -1,0 +1,71 @@
+{
+  "name": "su-misura-english",
+  "productName": "Su Misura English",
+  "version": "1.0.0",
+  "description": "Su Misura English come app desktop: script delle lezioni ed esercizi settimanali su misura, con Claude.",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/e2e.js",
+    "dist:win": "electron-builder --win nsis portable --x64",
+    "dist:portable": "electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "app.sumisura.english",
+    "productName": "Su Misura English",
+    "artifactName": "SuMisuraEnglish-${version}-${arch}-setup.${ext}",
+    "files": [
+      "src/**/*",
+      "app/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Su Misura English",
+      "language": "1040",
+      "installerLanguages": [
+        "it_IT"
+      ]
+    },
+    "portable": {
+      "artifactName": "SuMisuraEnglish-${version}-portable.${ext}"
+    }
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "@fontsource/figtree": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@fontsource/young-serif": "5.3.0"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "author": "Su Misura English"
+}
