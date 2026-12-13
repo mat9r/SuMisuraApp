@@ -1,0 +1,11 @@
+{
+  "name": "sumisura-meteo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Previsioni meteo su misura: chiare per tutti, dettagliate per gli esperti.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/*.test.js"
+  }
+}

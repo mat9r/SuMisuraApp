@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SuMisura Meteo</title>
+  <meta name="description" content="Previsioni meteo su misura: chiare per tutti, dettagliate per gli esperti.">
+  <meta name="theme-color" content="#2f6fb8">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body data-mode="simple">
+  <a class="skip" href="#main">Vai alle previsioni</a>
+
+  <header class="topbar">
+    <div class="brand" aria-label="SuMisura Meteo">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" class="brand-disc"/><path d="M8 20.5h14.5a4.5 4.5 0 0 0 .3-9 6.5 6.5 0 0 0-12.6 1.6A3.8 3.8 0 0 0 8 20.5z" class="brand-cloud"/></svg>
+      <span>SuMisura</span>
+    </div>
+
+    <form class="search" role="search" autocomplete="off">
+      <label class="visually-hidden" for="q">Cerca una località</label>
+      <span class="search-icon" data-icon="search"></span>
+      <input id="q" name="q" type="search" placeholder="Cerca una città o un paese" aria-autocomplete="list" aria-controls="results" aria-expanded="false" role="combobox">
+      <button type="button" class="icon-btn" id="locate" title="Usa la mia posizione" aria-label="Usa la mia posizione"><span data-icon="locate"></span></button>
+      <ul id="results" class="results" role="listbox" hidden></ul>
+    </form>
+
+    <div class="mode-switch" role="radiogroup" aria-label="Livello di dettaglio">
+      <button role="radio" data-mode="simple" aria-checked="true">Per tutti</button>
+      <button role="radio" data-mode="pro" aria-checked="false">Per esperti</button>
+    </div>
+
+    <button class="icon-btn" id="open-settings" aria-label="Impostazioni" title="Impostazioni"><span data-icon="settings"></span></button>
+  </header>
+
+  <nav class="favorites" aria-label="Luoghi salvati"></nav>
+
+  <main id="main" tabindex="-1">
+    <section class="state state-empty" id="state-empty">
+      <h1>Che tempo fa, dove ti serve?</h1>
+      <p>Cerca una località qui sopra oppure usa la tua posizione.</p>
+      <button class="btn" id="locate-big" type="button"><span data-icon="locate"></span>Usa la mia posizione</button>
+    </section>
+
+    <section class="state" id="state-loading" hidden aria-live="polite">
+      <div class="loader" aria-hidden="true"></div>
+      <p>Carico le previsioni…</p>
+    </section>
+
+    <section class="state state-error" id="state-error" hidden role="alert">
+      <h2>Previsioni non disponibili</h2>
+      <p id="error-text"></p>
+      <button class="btn" id="retry" type="button">Riprova</button>
+    </section>
+
+    <div id="forecast" hidden>
+      <section class="hero" id="hero" aria-labelledby="place-name"></section>
+      <section class="alerts" id="alerts" aria-label="Segnalazioni"></section>
+
+      <div class="layout">
+        <div class="col-main">
+          <section class="block" aria-labelledby="h-hours">
+            <h2 id="h-hours">Prossime 24 ore</h2>
+            <div class="hours" id="hours" tabindex="0" aria-label="Previsione ora per ora, scorri orizzontalmente"></div>
+          </section>
+
+          <section class="block" aria-labelledby="h-days">
+            <h2 id="h-days">Prossimi 10 giorni</h2>
+            <ol class="days" id="days"></ol>
+          </section>
+        </div>
+
+        <aside class="col-side">
+          <section class="block" aria-labelledby="h-advice">
+            <h2 id="h-advice">Cosa ti serve oggi</h2>
+            <ul class="advice" id="advice"></ul>
+          </section>
+          <section class="block" id="rain-soon-block" aria-labelledby="h-rainsoon">
+            <h2 id="h-rainsoon">Pioggia nelle prossime 2 ore</h2>
+            <div id="rain-soon"></div>
+          </section>
+          <section class="block" aria-labelledby="h-air">
+            <h2 id="h-air">Aria e pollini</h2>
+            <div id="air"></div>
+          </section>
+          <section class="block" aria-labelledby="h-sun">
+            <h2 id="h-sun">Sole</h2>
+            <div id="sun"></div>
+          </section>
+        </aside>
+      </div>
+
+      <!-- Solo modalità esperti -->
+      <div class="pro" id="pro">
+        <section class="block" aria-labelledby="h-instruments">
+          <h2 id="h-instruments">Stato dell'atmosfera</h2>
+          <div class="instruments" id="instruments"></div>
+        </section>
+
+        <section class="block" aria-labelledby="h-meteogram">
+          <div class="block-head">
+            <h2 id="h-meteogram">Meteogramma</h2>
+            <div class="seg" role="radiogroup" aria-label="Intervallo del meteogramma" id="range">
+              <button role="radio" data-hours="48" aria-checked="false">48 h</button>
+              <button role="radio" data-hours="72" aria-checked="true">72 h</button>
+              <button role="radio" data-hours="168" aria-checked="false">7 giorni</button>
+            </div>
+          </div>
+          <p class="hint">Passa il dito o il mouse sui grafici per leggere i valori ora per ora. La linea tratteggiata segna l'ora attuale.</p>
+          <div id="meteogram"></div>
+        </section>
+
+        <section class="block" aria-labelledby="h-convection">
+          <h2 id="h-convection">Convezione e quota</h2>
+          <div id="convection"></div>
+        </section>
+
+        <section class="block" aria-labelledby="h-models">
+          <div class="block-head">
+            <h2 id="h-models">Confronto tra modelli</h2>
+            <div class="seg" role="radiogroup" aria-label="Variabile da confrontare" id="model-var">
+              <button role="radio" data-var="temperature_2m" aria-checked="true">Temperatura</button>
+              <button role="radio" data-var="precipitation" aria-checked="false">Pioggia</button>
+              <button role="radio" data-var="wind_gusts_10m" aria-checked="false">Raffiche</button>
+            </div>
+          </div>
+          <p class="hint">Quando i modelli concordano la previsione è più affidabile; se divergono, l'incertezza è alta.</p>
+          <div id="models"></div>
+        </section>
+
+        <section class="block" aria-labelledby="h-table">
+          <h2 id="h-table">Tabella oraria</h2>
+          <div class="table-wrap" id="table" tabindex="0" aria-label="Tabella oraria completa, scorribile"></div>
+        </section>
+      </div>
+
+      <footer class="credits">
+        <p>Dati: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (modelli ECMWF, DWD, NOAA, Météo-France, ItaliaMeteo) e Copernicus CAMS per la qualità dell'aria. Aggiornato alle <span id="updated"></span>.</p>
+        <p>Le segnalazioni dell'app sono calcolate automaticamente e non sostituiscono le allerte ufficiali della Protezione Civile.</p>
+      </footer>
+    </div>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog" class="settings-form">
+      <header>
+        <h2 id="settings-title">Impostazioni</h2>
+        <button class="icon-btn" value="close" aria-label="Chiudi"><span data-icon="close"></span></button>
+      </header>
+      <fieldset>
+        <legend>Temperatura</legend>
+        <label><input type="radio" name="temp" value="C"> Celsius (°C)</label>
+        <label><input type="radio" name="temp" value="F"> Fahrenheit (°F)</label>
+      </fieldset>
+      <fieldset>
+        <legend>Vento</legend>
+        <label><input type="radio" name="wind" value="kmh"> km/h</label>
+        <label><input type="radio" name="wind" value="ms"> m/s</label>
+        <label><input type="radio" name="wind" value="kn"> nodi</label>
+        <label><input type="radio" name="wind" value="mph"> mph</label>
+      </fieldset>
+      <fieldset>
+        <legend>Precipitazioni</legend>
+        <label><input type="radio" name="precip" value="mm"> millimetri</label>
+        <label><input type="radio" name="precip" value="in"> pollici</label>
+      </fieldset>
+      <fieldset>
+        <legend>Pressione</legend>
+        <label><input type="radio" name="pressure" value="hPa"> hPa</label>
+        <label><input type="radio" name="pressure" value="inHg"> inHg</label>
+      </fieldset>
+      <fieldset>
+        <legend>Aspetto</legend>
+        <label><input type="radio" name="theme" value="auto"> Come il dispositivo</label>
+        <label><input type="radio" name="theme" value="light"> Chiaro</label>
+        <label><input type="radio" name="theme" value="dark"> Scuro</label>
+      </fieldset>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

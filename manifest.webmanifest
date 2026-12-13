@@ -1,0 +1,16 @@
+{
+  "name": "SuMisura Meteo",
+  "short_name": "SuMisura",
+  "description": "Previsioni meteo su misura: chiare per tutti, dettagliate per gli esperti.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9eff4",
+  "theme_color": "#2f6fb8",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
